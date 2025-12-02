@@ -1,0 +1,402 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Sparkles, MessageCircle, Sun, Waves, Palmtree } from 'lucide-react';
+
+export default function BreLesAI() {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [mode, setMode] = useState('idle');
+  const [showGreeting, setShowGreeting] = useState(false);
+  const [greetingMessage, setGreetingMessage] = useState('');
+  const [particles, setParticles] = useState([]);
+  const messagesEndRef = useRef(null);
+  const hasGreetedRef = useRef(false);
+
+  const greetings = [
+    "Welcome back, Mr. Nicholas! BreLes is here to assist you.",
+    "Hey there, Mr. Nicholas! BreLes at your service today.",
+    "Good to see you again, Mr. Nicholas! What can BreLes help with?",
+    "Welcome, Mr. Nicholas! BreLes has been waiting for you.",
+    "Hello, Mr. Nicholas! BreLes is ready and excited to chat!",
+    "Back again, Mr. Nicholas! Let's make today amazing together.",
+  ];
+
+  const getTimeBasedGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning, Mr. Nicholas! BreLes is ready to start your day right.";
+    if (hour < 17) return "Good afternoon, Mr. Nicholas! BreLes hopes you're having a beautiful day.";
+    if (hour < 21) return "Good evening, Mr. Nicholas! BreLes is here for you.";
+    return "Hello night owl, Mr. Nicholas! BreLes is still here keeping you company.";
+  };
+
+  // Generate floating beach elements
+  useEffect(() => {
+    const newParticles = Array.from({ length: 15 }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      size: Math.random() * 6 + 3,
+      duration: Math.random() * 15 + 10,
+      delay: Math.random() * 5,
+      opacity: Math.random() * 0.3 + 0.2,
+    }));
+    setParticles(newParticles);
+  }, []);
+
+  // Detect screen unlock / app visibility
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && !hasGreetedRef.current) {
+        triggerGreeting();
+        hasGreetedRef.current = true;
+        
+        setTimeout(() => {
+          hasGreetedRef.current = false;
+        }, 300000);
+      }
+    };
+
+    if (!hasGreetedRef.current) {
+      setTimeout(() => triggerGreeting(), 1000);
+      hasGreetedRef.current = true;
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
+  const speakGreeting = (text) => {
+    if ('speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.85;
+      utterance.pitch = 1.1;
+      utterance.volume = 1.0;
+      
+      const voices = speechSynthesis.getVoices();
+      const preferredVoice = voices.find(voice => 
+        voice.name.includes('Female') ||
+        voice.name.includes('Samantha') ||
+        voice.name.includes('Google') && voice.lang.startsWith('en')
+      ) || voices.find(voice => voice.lang.startsWith('en'));
+      
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+      
+      speechSynthesis.speak(utterance);
+    }
+  };
+
+  const triggerGreeting = () => {
+    const greeting = Math.random() > 0.5 ? getTimeBasedGreeting() : greetings[Math.floor(Math.random() * greetings.length)];
+    setGreetingMessage(greeting);
+    setShowGreeting(true);
+    
+    speakGreeting(greeting);
+    
+    setTimeout(() => {
+      setShowGreeting(false);
+    }, 8000);
+  };
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSendMessage = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const userMessage = { role: 'user', content: input };
+    setMessages(prev => [...prev, userMessage]);
+    setInput('');
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [...messages, userMessage],
+          system: "You are BreLes, a sophisticated and friendly AI assistant speaking with Mr. Nicholas. Always address him as Mr. Nicholas. Maintain an elegant, warm, and attentive tone - like a professional lifestyle assistant. Be helpful, charming, and always respectful.",
+        }),
+      });
+
+      const data = await response.json();
+      const aiResponse = data.content
+        .filter(block => block.type === 'text')
+        .map(block => block.text)
+        .join('\n');
+
+      setMessages(prev => [...prev, { role: 'assistant', content: aiResponse }]);
+    } catch (error) {
+      setMessages(prev => [
+        ...prev,
+        { role: 'assistant', content: 'My apologies, Mr. Nicholas. BreLes encountered an error. Please try again.' },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const activateChat = () => {
+    setMode('chat');
+    setShowGreeting(false);
+  };
+
+  const returnToIdle = () => {
+    setMode('idle');
+    setMessages([]);
+  };
+
+  const dismissGreeting = () => {
+    setShowGreeting(false);
+  };
+
+  if (mode === 'idle') {
+    return (
+      <div className="h-screen w-full bg-gradient-to-br from-cyan-400 via-blue-300 to-pink-200 flex items-center justify-center overflow-hidden relative">
+        {/* Dynamic flowing shapes - left side */}
+        <div className="absolute left-0 top-1/4 w-32 h-96 opacity-40">
+          <div className="w-full h-full bg-gradient-to-b from-pink-400 to-purple-400 rounded-full animate-flowUp" style={{animationDelay: '0s'}} />
+        </div>
+        <div className="absolute left-16 top-1/3 w-24 h-80 opacity-30">
+          <div className="w-full h-full bg-gradient-to-b from-blue-400 to-cyan-300 rounded-full animate-flowUp" style={{animationDelay: '2s'}} />
+        </div>
+        
+        {/* Dynamic flowing shapes - right side */}
+        <div className="absolute right-0 top-1/4 w-32 h-96 opacity-40">
+          <div className="w-full h-full bg-gradient-to-b from-orange-400 to-pink-400 rounded-full animate-flowUp" style={{animationDelay: '1s'}} />
+        </div>
+        <div className="absolute right-16 top-1/2 w-24 h-80 opacity-30">
+          <div className="w-full h-full bg-gradient-to-b from-purple-400 to-pink-300 rounded-full animate-flowUp" style={{animationDelay: '3s'}} />
+        </div>
+
+        {/* Pulsing energy orbs */}
+        <div className="absolute left-1/4 top-20 w-40 h-40 bg-gradient-radial from-pink-300 to-transparent rounded-full opacity-50 animate-pulse" />
+        <div className="absolute right-1/4 bottom-20 w-48 h-48 bg-gradient-radial from-blue-300 to-transparent rounded-full opacity-50 animate-pulse" style={{animationDelay: '1s'}} />
+        
+        {/* Rotating light beams */}
+        <div className="absolute inset-0 opacity-20">
+          <div className="absolute top-0 left-1/2 w-1 h-full bg-gradient-to-b from-transparent via-white to-transparent animate-rotate origin-top" style={{animationDelay: '0s'}} />
+          <div className="absolute top-0 left-1/2 w-1 h-full bg-gradient-to-b from-transparent via-pink-200 to-transparent animate-rotate origin-top" style={{animationDelay: '2s'}} />
+          <div className="absolute top-0 left-1/2 w-1 h-full bg-gradient-to-b from-transparent via-blue-200 to-transparent animate-rotate origin-top" style={{animationDelay: '4s'}} />
+        </div>
+
+        {/* Animated wave overlay */}
+        <div className="absolute inset-0 opacity-30">
+          <svg className="w-full h-full" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
+            <path fill="#ffffff" fillOpacity="0.3" d="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z">
+              <animate attributeName="d" dur="10s" repeatCount="indefinite" values="M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z;
+              M0,160L48,144C96,128,192,96,288,90.7C384,85,480,107,576,128C672,149,768,171,864,165.3C960,160,1056,128,1152,117.3C1248,107,1344,117,1392,122.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z;
+              M0,96L48,112C96,128,192,160,288,160C384,160,480,128,576,112C672,96,768,96,864,112C960,128,1056,160,1152,165.3C1248,171,1344,149,1392,138.7L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"/>
+            </path>
+          </svg>
+        </div>
+
+        {/* Floating particles */}
+        {particles.map(p => (
+          <div
+            key={p.id}
+            className="absolute rounded-full bg-white animate-float"
+            style={{
+              left: `${p.x}%`,
+              top: `${p.y}%`,
+              width: `${p.size}px`,
+              height: `${p.size}px`,
+              opacity: p.opacity,
+              animationDuration: `${p.duration}s`,
+              animationDelay: `${p.delay}s`,
+            }}
+          />
+        ))}
+
+        {/* Greeting Overlay */}
+        {showGreeting && (
+          <div className="absolute inset-0 flex items-center justify-center z-20 bg-black bg-opacity-40 backdrop-blur-md animate-fadeIn">
+            <div className="bg-gradient-to-br from-pink-400 via-rose-300 to-orange-200 p-8 rounded-3xl shadow-2xl max-w-md mx-4 transform animate-slideUp border-4 border-white border-opacity-50">
+              <div className="flex justify-center mb-4">
+                <Sun className="w-16 h-16 text-white animate-pulse drop-shadow-lg" />
+              </div>
+              <h2 className="text-3xl font-bold text-white text-center mb-4 drop-shadow-md">
+                {greetingMessage}
+              </h2>
+              <div className="flex gap-3 justify-center">
+                <button
+                  onClick={activateChat}
+                  className="px-6 py-3 bg-white text-pink-500 rounded-xl font-semibold hover:bg-opacity-90 transition shadow-lg"
+                >
+                  Let's Chat
+                </button>
+                <button
+                  onClick={dismissGreeting}
+                  className="px-6 py-3 bg-white bg-opacity-30 text-white rounded-xl font-semibold hover:bg-opacity-40 transition shadow-lg"
+                >
+                  Later
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="text-center z-10 px-6" onClick={activateChat}>
+          <div className="mb-8 flex justify-center">
+            <div className="relative">
+              <Waves className="w-24 h-24 text-white animate-pulse drop-shadow-xl" />
+              <div className="absolute inset-0 blur-xl bg-pink-300 opacity-60 animate-pulse" />
+            </div>
+          </div>
+          
+          <h1 className="text-6xl font-bold text-white mb-2 tracking-wide drop-shadow-lg" style={{fontFamily: 'Georgia, serif'}}>
+            BreLes
+          </h1>
+          <p className="text-xl text-white opacity-90 mb-8 italic drop-shadow-md">
+            Your Elegant AI Assistant
+          </p>
+          
+          <p className="text-2xl text-white mb-8 drop-shadow-md">
+            Tap anywhere to begin
+          </p>
+          
+          <div className="flex justify-center gap-4 text-white">
+            <Sparkles className="w-7 h-7 animate-bounce drop-shadow-lg" style={{ animationDelay: '0s' }} />
+            <Palmtree className="w-7 h-7 animate-bounce drop-shadow-lg" style={{ animationDelay: '0.2s' }} />
+            <Sun className="w-7 h-7 animate-bounce drop-shadow-lg" style={{ animationDelay: '0.4s' }} />
+          </div>
+        </div>
+
+        <style>{`
+          @keyframes float {
+            0%, 100% { transform: translateY(0px) translateX(0px); }
+            25% { transform: translateY(-15px) translateX(10px); }
+            50% { transform: translateY(-5px) translateX(-10px); }
+            75% { transform: translateY(-20px) translateX(5px); }
+          }
+          @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+          }
+          @keyframes flowUp {
+            0% { transform: translateY(100vh) scaleY(1); opacity: 0.3; }
+            50% { opacity: 0.6; }
+            100% { transform: translateY(-100vh) scaleY(1.5); opacity: 0; }
+          }
+          @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+          .animate-float {
+            animation: float linear infinite;
+          }
+          .animate-fadeIn {
+            animation: fadeIn 0.3s ease-out;
+          }
+          .animate-slideUp {
+            animation: slideUp 0.4s ease-out;
+          }
+          .animate-flowUp {
+            animation: flowUp 8s ease-in-out infinite;
+          }
+          .animate-rotate {
+            animation: rotate 15s linear infinite;
+          }
+          .bg-gradient-radial {
+            background: radial-gradient(circle, var(--tw-gradient-stops));
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen w-full bg-gradient-to-br from-sky-100 via-blue-50 to-pink-50 flex flex-col">
+      {/* Header */}
+      <div className="bg-gradient-to-r from-pink-400 via-rose-300 to-orange-300 p-4 flex items-center justify-between shadow-lg">
+        <div className="flex items-center gap-3">
+          <Waves className="w-8 h-8 text-white drop-shadow-md" />
+          <div>
+            <h1 className="text-2xl font-bold text-white drop-shadow-md" style={{fontFamily: 'Georgia, serif'}}>BreLes</h1>
+            <p className="text-xs text-white opacity-90">Your Elegant Assistant</p>
+          </div>
+        </div>
+        <button
+          onClick={returnToIdle}
+          className="px-4 py-2 bg-white bg-opacity-30 rounded-lg text-white hover:bg-opacity-40 transition shadow-md"
+        >
+          Return
+        </button>
+      </div>
+
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {messages.length === 0 && (
+          <div className="text-center text-gray-500 mt-20">
+            <MessageCircle className="w-16 h-16 mx-auto mb-4 opacity-50" />
+            <p className="text-xl">BreLes is ready to assist you, Mr. Nicholas</p>
+          </div>
+        )}
+        
+        {messages.map((msg, idx) => (
+          <div
+            key={idx}
+            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            <div
+              className={`max-w-[80%] p-4 rounded-2xl shadow-md ${
+                msg.role === 'user'
+                  ? 'bg-gradient-to-r from-blue-400 to-cyan-400 text-white'
+                  : 'bg-white text-gray-800 border-2 border-pink-200'
+              }`}
+            >
+              {msg.content}
+            </div>
+          </div>
+        ))}
+        
+        {isLoading && (
+          <div className="flex justify-start">
+            <div className="bg-white text-gray-800 p-4 rounded-2xl shadow-md border-2 border-pink-200">
+              <div className="flex gap-2">
+                <div className="w-2 h-2 bg-pink-400 rounded-full animate-bounce" />
+                <div className="w-2 h-2 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
+                <div className="w-2 h-2 bg-pink-400 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }} />
+              </div>
+            </div>
+          </div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
+
+      {/* Input */}
+      <div className="p-4 bg-white border-t-2 border-pink-200 shadow-lg">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyPress={e => e.key === 'Enter' && handleSendMessage()}
+            placeholder="Message BreLes..."
+            className="flex-1 px-4 py-3 bg-gray-50 text-gray-800 rounded-xl border-2 border-pink-200 focus:outline-none focus:border-pink-400"
+          />
+          <button
+            onClick={handleSendMessage}
+            disabled={isLoading || !input.trim()}
+            className="px-6 py-3 bg-gradient-to-r from-pink-400 to-rose-400 text-white rounded-xl font-semibold hover:opacity-90 disabled:opacity-50 transition shadow-md"
+          >
+            Send
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
